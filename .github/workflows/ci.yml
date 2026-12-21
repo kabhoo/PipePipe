@@ -29,6 +29,14 @@ jobs:
         with:
           submodules: recursive
 
+      - name: Check out enhanced PipePipeClient
+        run: |
+          cd PipePipeClient
+          git remote set-url origin https://github.com/kabhoo/PipePipeClient.git
+          git fetch --depth 1 origin d20ab94b1c72390129a9456ddcf1518b2f344033
+          git checkout --force --detach FETCH_HEAD
+          git --no-pager log -1 --oneline
+
       - uses: gradle/actions/wrapper-validation@v4
 
       - name: Create and checkout branch
