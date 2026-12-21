@@ -25,7 +25,7 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - name: Check out repository
-        uses: actions/checkout@v4
+        uses: actions/checkout@v5
         with:
           ref: main
           fetch-depth: 0
@@ -105,7 +105,7 @@ jobs:
 
       - name: Set up JDK 25
         if: steps.plan.outputs.build == 'true'
-        uses: actions/setup-java@v4
+        uses: actions/setup-java@v5
         with:
           java-version: 25
           distribution: temurin
@@ -113,6 +113,9 @@ jobs:
 
       - name: Validate signing secrets present
         if: steps.plan.outputs.build == 'true'
+        env:
+          ENHANCED_KEYSTORE_B64: ${{ secrets.ENHANCED_KEYSTORE_B64 }}
+          ENHANCED_KEYSTORE_PASSWORD: ${{ secrets.ENHANCED_KEYSTORE_PASSWORD }}
         run: |
           if [ -z "${ENHANCED_KEYSTORE_B64}" ]; then
             echo "::error::Secret ENHANCED_KEYSTORE_B64 is not set."
