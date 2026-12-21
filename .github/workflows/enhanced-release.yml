@@ -1,0 +1,209 @@
+name: Enhanced release
+
+on:
+  push:
+    branches:
+      - main
+    paths-ignore:
+      - 'README.md'
+      - 'ENHANCED.md'
+      - 'fastlane/**'
+      - 'assets/**'
+  schedule:
+    - cron: '17 3 * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+concurrency:
+  group: enhanced-release
+  cancel-in-progress: false
+
+jobs:
+  release:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+        with:
+          ref: main
+          fetch-depth: 0
+
+      - name: Sync main with upstream and plan build
+        id: plan
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+
+          # Keep main as a clean merge of upstream main.
+          git remote add upstream https://github.com/InfinityLoop1308/PipePipe.git
+          git fetch --no-tags upstream main
+          if ! git merge-base --is-ancestor upstream/main HEAD; then
+            if ! git merge --no-edit upstream/main; then
+              git merge --abort || true
+              echo "::error::Merge conflict while syncing main with InfinityLoop1308/PipePipe. Resolve manually."
+              exit 1
+            fi
+            git push origin HEAD:main
+          fi
+
+          upstream_tag=$(gh api repos/InfinityLoop1308/PipePipe/releases/latest --jq .tag_name)
+          echo "Latest upstream release: ${upstream_tag}"
+
+          existing_tags=$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName --jq '.[].tagName' || true)
+          echo "${existing_tags}" | sed 's/^/existing release: /'
+
+          build=false
+          case "${GITHUB_EVENT_NAME}" in
+            push|workflow_dispatch)
+              build=true
+              ;;
+            schedule)
+              if echo "${existing_tags}" | grep -qE "^v${upstream_tag#v}-enhanced\.[0-9]+$"; then
+                build=false
+              else
+                build=true
+              fi
+              ;;
+          esac
+          echo "build=${build}" >> "${GITHUB_OUTPUT}"
+          echo "upstream_tag=${upstream_tag}" >> "${GITHUB_OUTPUT}"
+
+      - name: Prepare enhanced client
+        id: client
+        if: steps.plan.outputs.build == 'true'
+        run: |
+          set -euo pipefail
+          git submodule update --init PipePipeExtractor
+          rm -rf PipePipeClient
+          git clone --branch dev https://github.com/kabhoo/PipePipeClient.git PipePipeClient
+          cd PipePipeClient
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git remote add upstream https://github.com/InfinityLoop1308/PipePipeClient.git
+          git fetch --no-tags upstream dev
+          # Build with the newest upstream client even if the client fork sync has not run yet.
+          if ! git merge-base --is-ancestor upstream/dev HEAD; then
+            if ! git merge --no-edit upstream/dev; then
+              git merge --abort || true
+              echo "::error::Could not merge InfinityLoop1308/PipePipeClient dev into the enhanced client. Resolve the conflict in kabhoo/PipePipeClient."
+              exit 1
+            fi
+          fi
+          version=$(sed -n 's/^def appVersionName = "\(.*\)"$/\1/p' app/build.gradle | head -n 1)
+          if [ -z "${version}" ]; then
+            echo "::error::Could not read appVersionName from app/build.gradle."
+            exit 1
+          fi
+          echo "version=${version}" >> "${GITHUB_OUTPUT}"
+          echo "client_sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
+          echo "Client version: ${version} at $(git rev-parse --short HEAD)"
+
+      - name: Set up JDK 25
+        if: steps.plan.outputs.build == 'true'
+        uses: actions/setup-java@v4
+        with:
+          java-version: 25
+          distribution: temurin
+          cache: gradle
+
+      - name: Validate signing secrets present
+        if: steps.plan.outputs.build == 'true'
+        run: |
+          if [ -z "${ENHANCED_KEYSTORE_B64}" ]; then
+            echo "::error::Secret ENHANCED_KEYSTORE_B64 is not set."
+            exit 1
+          fi
+          if [ -z "${ENHANCED_KEYSTORE_PASSWORD}" ]; then
+            echo "::error::Secret ENHANCED_KEYSTORE_PASSWORD is not set."
+            exit 1
+          fi
+
+      - name: Decode signing keystore from secret
+        if: steps.plan.outputs.build == 'true'
+        env:
+          ENHANCED_KEYSTORE_B64: ${{ secrets.ENHANCED_KEYSTORE_B64 }}
+        run: |
+          set -euo pipefail
+          echo "${ENHANCED_KEYSTORE_B64}" | base64 -d > "${RUNNER_TEMP}/enhanced-release.p12"
+
+      - name: Build signed release APKs
+        if: steps.plan.outputs.build == 'true'
+        env:
+          KEY_PATH: ${{ runner.temp }}/enhanced-release.p12
+          KEY_STORE_PASSWORD: ${{ secrets.ENHANCED_KEYSTORE_PASSWORD }}
+          KEY_ALIAS: enhanced
+          KEY_PASSWORD: ${{ secrets.ENHANCED_KEYSTORE_PASSWORD }}
+        run: |
+          set -euo pipefail
+          cd PipePipeClient
+          ./gradlew assembleRelease --stacktrace -DskipFormatKtlint -DpackageSuffix=.enhanced
+          ls -lh app/build/outputs/apk/release/
+
+      - name: Remove decoded keystore from runner
+        if: always()
+        run: |
+          rm -f "${RUNNER_TEMP}/enhanced-release.p12"
+
+      - name: Publish GitHub release
+        if: steps.plan.outputs.build == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          UPSTREAM_TAG: ${{ steps.plan.outputs.upstream_tag }}
+          VERSION: ${{ steps.client.outputs.version }}
+          CLIENT_SHA: ${{ steps.client.outputs.client_sha }}
+        run: |
+          set -euo pipefail
+          tags=$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName --jq '.[].tagName' || true)
+          builds=$(echo "${tags}" | grep -E "^v${VERSION}-enhanced\.[0-9]+$" || true)
+          n=0
+          for t in ${builds}; do
+            num=${t##*.}
+            if [ "${num}" -gt "${n}" ]; then n=${num}; fi
+          done
+          next=$((n + 1))
+          tag="v${VERSION}-enhanced.${next}"
+          title="PipePipe Enhanced ${VERSION} (build ${next})"
+
+          cat > "${RUNNER_TEMP}/release-notes.md" <<NOTES
+          Enhanced PipePipe build based on upstream ${UPSTREAM_TAG}.
+
+          - Upstream release: https://github.com/InfinityLoop1308/PipePipe/releases/tag/${UPSTREAM_TAG}
+          - Enhanced client commit: https://github.com/kabhoo/PipePipeClient/commit/${CLIENT_SHA}
+          - Package: InfinityLoop1309.NewPipeEnhanced.enhanced (installs alongside official PipePipe)
+          - Features and signing notes: https://github.com/kabhoo/PipePipe/blob/main/ENHANCED.md
+
+          The APKs are split per ABI. Use arm64-v8a for most phones.
+          NOTES
+
+          gh release create "${tag}" \
+            --repo "${GITHUB_REPOSITORY}" \
+            --target main \
+            --title "${title}" \
+            --notes-file "${RUNNER_TEMP}/release-notes.md" \
+            PipePipeClient/app/build/outputs/apk/release/*.apk
+
+          # Drop the rolling pre-release used before versioned releases existed.
+          if gh release view ci-build --repo "${GITHUB_REPOSITORY}" >/dev/null 2>&1; then
+            gh release delete ci-build --repo "${GITHUB_REPOSITORY}" --yes --cleanup-tag
+          fi
+
+          {
+            echo "### Published ${title}"
+            echo ""
+            echo "Tag: [${tag}](https://github.com/${GITHUB_REPOSITORY}/releases/tag/${tag})"
+            echo ""
+            echo "| ABI | Download |"
+            echo "| --- | --- |"
+            for f in PipePipeClient/app/build/outputs/apk/release/*.apk; do
+              name=$(basename "${f}")
+              abi=$(echo "${name}" | sed -E 's/^PipePipe_[^-]+-(.+)-release\.apk$/\1/')
+              echo "| ${abi} | [${name}](https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${name}) |"
+            done
+            echo ""
+            echo "Upstream tag: ${UPSTREAM_TAG} - Client commit: ${CLIENT_SHA}"
+          } >> "${GITHUB_STEP_SUMMARY}"

@@ -1,20 +1,50 @@
 # PipePipe Enhanced
 
-Personal fork of [PipePipe](https://github.com/InfinityLoop1308/PipePipe) with YouTube chapters on the playback seekbar.
+Personal fork of [PipePipe](https://github.com/InfinityLoop1308/PipePipe) that adds YouTube chapters to the playback seekbar and rebuilds itself whenever official PipePipe ships a release.
 
-## Features
+## What is different from official PipePipe
 
-- **Chapters on the seekbar** — chapter boundaries appear as narrow gaps in the seekbar track.
-- **Chapter title while scrubbing** — dragging the seekbar shows the current chapter's name above the time and preview thumbnail, and ticks haptically when crossing into a new chapter.
-- **No extra off-screen layer** — gap rendering uses canvas clipping on Android 8+ so fullscreen transitions stay smooth.
+- **Chapters on the seekbar** — chapter boundaries appear as narrow gaps in the playback seekbar track.
+- **Chapter title while scrubbing** — dragging the seekbar shows the current chapter's name above the time and preview frame, with a haptic tick (`CLOCK_TICK`) when crossing into a new chapter.
+- **No extra render layer** — gaps are clipped with `Canvas.clipOutRect` (API 26+, CLEAR-mode fallback on older APIs), so fullscreen transitions stay smooth.
+- **Co-installable** — release builds use package ID `InfinityLoop1309.NewPipeEnhanced.enhanced` and the app name "PipePipe Enhanced", so they sit alongside official PipePipe (and older `.debug` installs) without overwriting them.
 
-## Layout
+## Repository layout
 
-- App changes live in [kabhoo/PipePipeClient](https://github.com/kabhoo/PipePipeClient) on branch `dev`.
-- CI checks out that branch and builds debug APKs on every push to `main`.
+- This repository is the wrapper/build repository. Upstream files — including `.github/workflows/ci.yml` — are kept untouched so upstream merges stay conflict-free.
+- Fork-only additions here: `ENHANCED.md`, `.github/workflows/enhanced-release.yml`.
+- App source lives in [kabhoo/PipePipeClient](https://github.com/kabhoo/PipePipeClient) on branch `dev`, which carries the chapter feature on top of upstream `InfinityLoop1308/PipePipeClient dev`.
+- **There is no `signing/` directory in this repository.** The release key lives only as GitHub Actions Secrets (`ENHANCED_KEYSTORE_B64`, `ENHANCED_KEYSTORE_PASSWORD`).
 
-## APK
+## Automation — `enhanced-release.yml`
 
-The latest arm64 debug build is attached to the rolling prerelease: [ci-build](../../releases/tag/ci-build).
+Runs daily at 03:17 UTC, on pushes to `main` (ignoring `README.md`, `ENHANCED.md`, `fastlane/**`, `assets/**`), and on manual `workflow_dispatch`. Serialized via the `enhanced-release` concurrency group.
 
-Install it alongside official PipePipe only after uninstalling the official build (same package ID, different signing key). Export a backup first if you want to keep your data.
+1. **Sync** — merges `InfinityLoop1308/PipePipe main` into fork `main` and pushes if it moved.
+2. **Decide** — on `schedule`, builds only when the latest upstream stable release has no `v<version>-enhanced.<n>` release yet; on `push` or `workflow_dispatch`, always builds.
+3. **Prepare client** — checks out `kabhoo/PipePipeClient dev` and merges the latest `InfinityLoop1308/PipePipeClient dev` before building, so released upstream code is included even if the client fork sync has not run yet.
+4. **Build** — `./gradlew assembleRelease -DpackageSuffix=.enhanced` with the dedicated signing key from GitHub Actions Secrets. Decoded keystore lives only in `$RUNNER_TEMP` during the job and is removed with `if: always()`.
+5. **Publish** — creates a GitHub release `v<version>-enhanced.<n>` (incrementing `n` for each rebuild of the same upstream version) with per-ABI release APKs, then deletes the legacy `ci-build` pre-release.
+
+If an upstream merge conflicts, the workflow fails with a clear error instead of force-pushing; resolve the conflict in the fork and push again.
+
+## Releases
+
+- Tags look like `v5.7.0-enhanced.1`, `v5.7.0-enhanced.2`, … and advance when upstream releases a new version.
+- Assets are split per ABI: `PipePipe_<version>-<abi>-release.apk` — use `arm64-v8a` for most modern phones.
+- Release APKs are minified release builds signed with a fork-specific key stored in GitHub Actions Secrets (alias `enhanced`). This key is not affiliated with official PipePipe; future updates need the same key, which the workflow preserves.
+- Release notes link the upstream tag and the exact client commit used.
+- SHA-256 of the signing cert: `E2:48:63:7C:BB:74:A3:B7:A4:D0:D2:08:A8:36:70:F1:D5:6A:91:66:7E:29:AA:AD:EA:6E:02:02:D6:B3:6F:70`.
+
+## Building locally
+
+```sh
+cd PipePipeClient
+./gradlew assembleDebug -DskipFormatKtlint
+```
+
+For a release-like build with the fork package ID:
+
+```sh
+./gradlew assembleRelease -DpackageSuffix=.enhanced -DskipFormatKtlint
+```
