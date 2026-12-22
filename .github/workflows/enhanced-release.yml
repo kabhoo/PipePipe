@@ -5,12 +5,16 @@ on:
     branches:
       - main
     paths-ignore:
-      - 'README.md'
-      - 'ENHANCED.md'
+      - '**/*.md'
       - 'LICENSE'
       - '.github/**'
       - 'fastlane/**'
       - 'assets/**'
+      - 'release.sh'
+      - '.gitmodules'
+      - 'PipePipe.wiki'
+      - 'PipePipeClient'
+      - 'PipePipeExtractor'
   schedule:
     - cron: '17 3 * * *'
   workflow_dispatch:
@@ -84,6 +88,8 @@ jobs:
           rm -rf PipePipeClient
           git clone --branch dev https://github.com/kabhoo/PipePipeClient.git PipePipeClient
           cd PipePipeClient
+          fork_sha=$(git rev-parse HEAD)
+          echo "fork_sha=${fork_sha}" >> "${GITHUB_OUTPUT}"
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git remote add upstream https://github.com/InfinityLoop1308/PipePipeClient.git
@@ -96,14 +102,16 @@ jobs:
               exit 1
             fi
           fi
+          upstream_client_sha=$(git rev-parse upstream/dev)
           version=$(sed -n 's/^def appVersionName = "\(.*\)"$/\1/p' app/build.gradle | head -n 1)
           if [ -z "${version}" ]; then
             echo "::error::Could not read appVersionName from app/build.gradle."
             exit 1
           fi
           echo "version=${version}" >> "${GITHUB_OUTPUT}"
-          echo "client_sha=$(git rev-parse HEAD)" >> "${GITHUB_OUTPUT}"
-          echo "Client version: ${version} at $(git rev-parse --short HEAD)"
+          echo "client_sha=${fork_sha}" >> "${GITHUB_OUTPUT}"
+          echo "upstream_client_sha=${upstream_client_sha}" >> "${GITHUB_OUTPUT}"
+          echo "Client version: ${version} at fork ${fork_sha:0:7}, with upstream ${upstream_client_sha:0:7}"
 
       - name: Set up JDK 25
         if: steps.plan.outputs.build == 'true'
@@ -161,25 +169,29 @@ jobs:
           UPSTREAM_TAG: ${{ steps.plan.outputs.upstream_tag }}
           VERSION: ${{ steps.client.outputs.version }}
           CLIENT_SHA: ${{ steps.client.outputs.client_sha }}
+          UPSTREAM_CLIENT_SHA: ${{ steps.client.outputs.upstream_client_sha }}
         run: |
           set -euo pipefail
           tags=$(gh release list --repo "${GITHUB_REPOSITORY}" --limit 100 --json tagName --jq '.[].tagName' || true)
-          builds=$(echo "${tags}" | grep -E "^v${VERSION}-enhanced\.[0-9]+$" || true)
+          base_version="${UPSTREAM_TAG#v}"
+          builds=$(echo "${tags}" | grep -E "^v${base_version}-enhanced\.[0-9]+$" || true)
           n=0
           for t in ${builds}; do
             num=${t##*.}
             if [ "${num}" -gt "${n}" ]; then n=${num}; fi
           done
           next=$((n + 1))
-          tag="v${VERSION}-enhanced.${next}"
-          title="PipePipe Enhanced ${VERSION} (build ${next})"
+          tag="v${base_version}-enhanced.${next}"
+          title="PipePipe Enhanced ${base_version} (build ${next})"
 
           cat > "${RUNNER_TEMP}/release-notes.md" <<NOTES
           Enhanced PipePipe build based on upstream ${UPSTREAM_TAG}.
 
           - Upstream release: https://github.com/InfinityLoop1308/PipePipe/releases/tag/${UPSTREAM_TAG}
-          - Enhanced client commit: https://github.com/kabhoo/PipePipeClient/commit/${CLIENT_SHA}
+          - Enhanced client fork commit: https://github.com/kabhoo/PipePipeClient/commit/${CLIENT_SHA}
+          - Upstream client commit included: https://github.com/InfinityLoop1308/PipePipeClient/commit/${UPSTREAM_CLIENT_SHA}
           - Package: InfinityLoop1309.NewPipeEnhanced.enhanced (installs alongside official PipePipe)
+          - App version: ${VERSION}
           - Features: https://github.com/kabhoo/PipePipe#what-this-fork-adds
           - Install, signing, and upgrade notes: https://github.com/kabhoo/PipePipe#download
           - Release workflow details: https://github.com/kabhoo/PipePipe/blob/main/ENHANCED.md
@@ -212,5 +224,5 @@ jobs:
               echo "| ${abi} | [${name}](https://github.com/${GITHUB_REPOSITORY}/releases/download/${tag}/${name}) |"
             done
             echo ""
-            echo "Upstream tag: ${UPSTREAM_TAG} - Client commit: ${CLIENT_SHA}"
+            echo "Upstream tag: ${UPSTREAM_TAG} - Client fork commit: ${CLIENT_SHA} - Upstream client commit: ${UPSTREAM_CLIENT_SHA}"
           } >> "${GITHUB_STEP_SUMMARY}"

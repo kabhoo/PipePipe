@@ -44,18 +44,18 @@ Everything in official PipePipe, plus the changes below.
 ### Chapters on the seekbar
 
 - When the current stream exposes chapter or segment metadata (for example, YouTube chapters), chapter boundaries are drawn as narrow gaps in the playback seekbar.
-- Drag the seekbar to see the current chapter's title above the seek time and preview frame. A haptic tick (`CLOCK_TICK`) fires when you cross into another chapter.
+- Drag the seekbar to see the current chapter's title above the seek time and preview frame. A haptic tick (`CLOCK_TICK`) fires when the chapter under the thumb changes.
 - SponsorBlock segment highlights keep working, because the chapter seekbar extends PipePipe's existing markable seekbar.
 - On Android 8.0+ the gaps are clipped directly with `Canvas.clipOutRect`, avoiding an off-screen layer on every frame. Android 7.x falls back to a CLEAR-mode layer.
 
 ### A separate, co-installable build
 
-- Release builds use `-DpackageSuffix=.enhanced`, giving the app its own package ID and the **PipePipe Enhanced** label so it can sit next to official PipePipe.
-- The fork has its own signing key, stored only in GitHub Actions Secrets, and its own release tags in the form `v<version>-enhanced.<n>`.
+- Published releases are built with `-DpackageSuffix=.enhanced`, giving the app its own package ID and the **PipePipe Enhanced** label so it can sit next to official PipePipe.
+- The fork has its own signing key, stored only in GitHub Actions Secrets, and its own release tags in the form `v<upstream version>-enhanced.<n>`.
 
 ### Automated upstream sync and releases
 
-- A scheduled workflow merges upstream PipePipe and PipePipeClient changes, builds signed per-ABI APKs, and publishes a new GitHub release when upstream ships a new stable version.
+- A scheduled workflow merges upstream PipePipe and PipePipeClient changes, builds signed per-ABI APKs, and publishes a new GitHub release when upstream ships a new stable version. It also builds on pushes to `main` and on manual runs.
 - [ENHANCED.md](ENHANCED.md) documents the workflow, signing, and release process in detail.
 
 ## Repository layout
@@ -67,6 +67,8 @@ Everything in official PipePipe, plus the changes below.
 | [`InfinityLoop1308/PipePipeExtractor`](https://github.com/InfinityLoop1308/PipePipeExtractor) | Upstream extractor, used as-is. |
 
 Fork-only changes in this repository are limited to `README.md`, `ENHANCED.md`, and `.github/workflows/enhanced-release.yml`, plus release tags. At build time, the release workflow checks out the fork client and merges the latest upstream client before building.
+
+The wrapper's inherited `.gitmodules`, submodule pointers, and upstream `CI` workflow still point at official PipePipeClient, so a recursive clone of this repository builds official PipePipe rather than Enhanced. To build Enhanced, use the standalone commands below.
 
 ## Building from source
 
@@ -119,7 +121,7 @@ PipePipe Enhanced exists because of the work of others:
 - [PipePipeExtractor](https://github.com/InfinityLoop1308/PipePipeExtractor) for stream extraction.
 - The [PipePipe wiki](https://priveetee.github.io/Docs-PipePipe) and plugin ecosystem contributors.
 
-This fork has no donation links of its own. If you want to support the upstream project, use the links in the [official PipePipe README](https://github.com/InfinityLoop1308/PipePipe#donations).
+This fork has no donation links of its own. The Sponsor button and `.github/FUNDING.yml` are inherited from upstream and go to the PipePipe project; you can also use the links in the [official PipePipe README](https://github.com/InfinityLoop1308/PipePipe#donations).
 
 ## License
 
