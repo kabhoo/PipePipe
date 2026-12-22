@@ -7,6 +7,8 @@ on:
     paths-ignore:
       - 'README.md'
       - 'ENHANCED.md'
+      - 'LICENSE'
+      - '.github/**'
       - 'fastlane/**'
       - 'assets/**'
   schedule:
@@ -178,7 +180,9 @@ jobs:
           - Upstream release: https://github.com/InfinityLoop1308/PipePipe/releases/tag/${UPSTREAM_TAG}
           - Enhanced client commit: https://github.com/kabhoo/PipePipeClient/commit/${CLIENT_SHA}
           - Package: InfinityLoop1309.NewPipeEnhanced.enhanced (installs alongside official PipePipe)
-          - Features and signing notes: https://github.com/kabhoo/PipePipe/blob/main/ENHANCED.md
+          - Features: https://github.com/kabhoo/PipePipe#what-this-fork-adds
+          - Install, signing, and upgrade notes: https://github.com/kabhoo/PipePipe#download
+          - Release workflow details: https://github.com/kabhoo/PipePipe/blob/main/ENHANCED.md
 
           The APKs are split per ABI. Use arm64-v8a for most phones.
           NOTES

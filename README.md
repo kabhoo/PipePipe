@@ -1,102 +1,126 @@
 <hr>
-<p align="center"><img src="assets/logo.png" width="150"></p> 
-<h2 align="center"><b>PipePipe</b></h2>
-<h4 align="center">
-An open-source Android streaming client that puts you in control.</h4>
-<p align="center">Enjoy YouTube, BiliBili and NicoNico out of the box, and discover more services through <a href="https://github.com/InfinityLoop1308/awesome-pipepipe-plugins">plugins</a>.</p>
-<p align="center"><a href="https://f-droid.org/packages/InfinityLoop1309.NewPipeEnhanced/"><img src="https://fdroid.gitlab.io/artwork/badge/get-it-on.png" alt="Get it on F-Droid" width="207" /></a>
-<a href="https://github.com/InfinityLoop1308/PipePipe/releases/latest"><img src="assets/GitHub.png" alt="Download the latest release from GitHub" width="207" /></a>
-<a href="https://apt.izzysoft.de/fdroid/index/apk/InfinityLoop1309.NewPipeEnhanced"><img src="assets/IzzyOnDroid.png" alt="Get it on IzzyOnDroid" width="207" /></a></p>
+
+<p align="center">
+  <img src="assets/logo.png" width="140" alt="PipePipe logo">
+</p>
+
+<h2 align="center"><b>PipePipe Enhanced</b></h2>
+
+<p align="center">
+  A personal fork of <a href="https://github.com/InfinityLoop1308/PipePipe">PipePipe</a> that adds chapter markers to the player seekbar and publishes automatic, signed builds.
+</p>
+
+<p align="center">
+  <a href="https://github.com/kabhoo/PipePipe/releases/latest"><img src="https://img.shields.io/github/v/release/kabhoo/PipePipe?label=release&color=e53935" alt="Latest release"></a>
+  <a href="https://github.com/kabhoo/PipePipe/actions/workflows/enhanced-release.yml"><img src="https://github.com/kabhoo/PipePipe/actions/workflows/enhanced-release.yml/badge.svg?branch=main" alt="Enhanced release workflow"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/github/license/kabhoo/PipePipe?color=blue" alt="License: GPL-3.0"></a>
+</p>
+
 <hr>
 
-## Features
+> [!IMPORTANT]
+> **This is a personal fork, not official PipePipe.** It is not affiliated with or endorsed by the upstream PipePipe project or its maintainers. For the official app, source, support, and donations, use [InfinityLoop1308/PipePipe](https://github.com/InfinityLoop1308/PipePipe).
 
-#### Enjoy the content, skip the distractions
+## Download
 
-* Watch ad-free and skip sponsored segments on YouTube and BiliBili with SponsorBlock
-* Replace clickbait titles and thumbnails on YouTube with DeArrow
-* See original, untranslated YouTube titles and bring back dislike counts with Return YouTube Dislike
-* Sign in to watch age-restricted and members-only videos you have access to
+Get the latest APK from the [**Releases page**](https://github.com/kabhoo/PipePipe/releases/latest).
 
-#### Make the player feel like yours
+| ABI | Recommended for | File pattern |
+| --- | --- | --- |
+| `arm64-v8a` | Most modern Android phones | `PipePipe_<version>-arm64-v8a-release.apk` |
+| `armeabi-v7a` | Older 32-bit ARM devices | `PipePipe_<version>-armeabi-v7a-release.apk` |
+| `x86_64` | x86_64 emulators and devices | `PipePipe_<version>-x86_64-release.apk` |
+| `x86` | Older x86 emulators and devices | `PipePipe_<version>-x86-release.apk` |
 
-* Customize gestures for seeking, playback speed, volume, brightness and more
-* Fine-tune fullscreen behavior, screen rotation and player controls
-* Choose your preferred video quality, audio language and aspect ratio
-* Pinch to zoom, lock the screen or set a sleep timer
+- Requires Android 7.0 or newer (minSdk 24).
+- Installs alongside official PipePipe: package ID `InfinityLoop1309.NewPipeEnhanced.enhanced`, app name **PipePipe Enhanced**.
+- Signed with a fork-specific key (alias `enhanced`), not the official PipePipe key. SHA-256 certificate fingerprint: `E2:48:63:7C:BB:74:A3:B7:A4:D0:D2:08:A8:36:70:F1:D5:6A:91:66:7E:29:AA:AD:EA:6E:02:02:D6:B3:6F:70`.
+- Future Enhanced releases use the same signing key, so upgrades work normally. If Android reports a signature mismatch, uninstall the old build first; that deletes its app data.
 
-#### Control what you see
+## What this fork adds
 
-* Block unwanted videos by keyword, channel name or channel ID
-* Hide Shorts and paid content
-* Filter comments by keyword, username or like count
-* Refine keyword filters with regular expressions
+Everything in official PipePipe, plus the changes below.
 
-#### Your history, yours to keep
+### Chapters on the seekbar
 
-* Keep your complete watch and search history on your device
-* Filter your watch history by date to find a video you saw years ago
-* Schedule automatic backups of your entire database
-* Take your library and settings with you when you switch devices
+- When the current stream exposes chapter or segment metadata (for example, YouTube chapters), chapter boundaries are drawn as narrow gaps in the playback seekbar.
+- Drag the seekbar to see the current chapter's title above the seek time and preview frame. A haptic tick (`CLOCK_TICK`) fires when you cross into another chapter.
+- SponsorBlock segment highlights keep working, because the chapter seekbar extends PipePipe's existing markable seekbar.
+- On Android 8.0+ the gaps are clipped directly with `Canvas.clipOutRect`, avoiding an off-screen layer on every frame. Android 7.x falls back to a CLEAR-mode layer.
 
-#### A place for everything, in your own order
+### A separate, co-installable build
 
-* Organize subscriptions into groups and build your own playlists
-* Search, sort and filter lists throughout your library
-* Drag and drop to reorder items or select several at once to manage them in bulk
+- Release builds use `-DpackageSuffix=.enhanced`, giving the app its own package ID and the **PipePipe Enhanced** label so it can sit next to official PipePipe.
+- The fork has its own signing key, stored only in GitHub Actions Secrets, and its own release tags in the form `v<version>-enhanced.<n>`.
 
-#### Watch anywhere, listen anytime
+### Automated upstream sync and releases
 
-* Listen in the background, switch to music mode or watch in a floating player
-* View live chat and danmaku over the video or in a chat panel
-* Download videos, audio and entire playlists for offline playback
-* Cast to another device running PipePipe and control playback remotely
+- A scheduled workflow merges upstream PipePipe and PipePipeClient changes, builds signed per-ABI APKs, and publishes a new GitHub release when upstream ships a new stable version.
+- [ENHANCED.md](ENHANCED.md) documents the workflow, signing, and release process in detail.
 
-## Screenshots
+## Repository layout
 
-| Video player | YouTube live chat | Search filters |
-| :---: | :---: | :---: |
-| [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/01-player.png" alt="Spring by Blender Studio with related videos" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/01-player.png) | [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/02-live-chat.png" alt="Chat replay from a Gawr Gura livestream on YouTube" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/02-live-chat.png) | [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/03-search.png" alt="YouTube search filters with video duration options expanded" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/03-search.png) |
-| **Playlist multi-select** | **History by date** | **Scheduled backups** |
-| [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/04-playlist.png" alt="Three videos selected in the Movie Night playlist" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/04-playlist.png) | [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/05-history.png" alt="Watch history filtered from November 1 to November 30, 2025" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/05-history.png) | [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/06-backup.png" alt="Database backup schedule and subscription import options" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/06-backup.png) |
-| **Gesture controls** | **Content filters** | **Service plugins** |
-| [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/07-gestures.png" alt="Gesture settings for volume, brightness, seeking and playback speed" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/07-gestures.png) | [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/08-filters.png" alt="Filters for keywords, channels, Shorts and paid videos" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/08-filters.png) | [<img src="fastlane/metadata/android/en-US/images/phoneScreenshots/09-plugins.png" alt="SoundCloud installed and more services available from plugin repositories" width="248">](fastlane/metadata/android/en-US/images/phoneScreenshots/09-plugins.png) |
+| Repository | Purpose |
+| --- | --- |
+| `kabhoo/PipePipe` (this repo) | Fork wrapper, documentation, release workflow, and GitHub Releases. |
+| [`kabhoo/PipePipeClient`](https://github.com/kabhoo/PipePipeClient) | Android app source. Branch `dev` carries the chapter feature and package naming changes on top of upstream `dev`. |
+| [`InfinityLoop1308/PipePipeExtractor`](https://github.com/InfinityLoop1308/PipePipeExtractor) | Upstream extractor, used as-is. |
 
+Fork-only changes in this repository are limited to `README.md`, `ENHANCED.md`, and `.github/workflows/enhanced-release.yml`, plus release tags. At build time, the release workflow checks out the fork client and merges the latest upstream client before building.
 
-## About PipePipe
+## Building from source
 
-Due to differences in development philosophy, I forked NewPipe in early 2022 and began developing PipePipe independently. Since then, the two projects have evolved separately, and issues or changes in one do not necessarily apply to the other.
+You need JDK 25 and the Android SDK (the client compiles against API 37 and targets API 36). The client expects `PipePipeExtractor` as a sibling directory:
 
-Making a hard fork allows us to address issues quickly and deliver frequent feature updates on our own schedule.
+```bash
+git clone --branch dev https://github.com/kabhoo/PipePipeClient.git
+git clone https://github.com/InfinityLoop1308/PipePipeExtractor.git
+cd PipePipeClient
+./gradlew assembleDebug -DskipFormatKtlint
+```
 
-## Contributing
+For a release-like build with the Enhanced package ID and app name:
 
-Issues and PRs are welcome. Please check for existing issues before opening a new one.
+```bash
+KEY_PATH=/path/to/enhanced-release.p12 \
+KEY_STORE_PASSWORD=your-store-password \
+KEY_ALIAS=enhanced \
+KEY_PASSWORD=your-key-password \
+./gradlew assembleRelease -DpackageSuffix=.enhanced -DskipFormatKtlint
+```
 
-For code contributions, submit your PR to the corresponding repository:
+Without the signing environment variables, the release build is unsigned. The workflow decodes the keystore from the `ENHANCED_KEYSTORE_B64` and `ENHANCED_KEYSTORE_PASSWORD` repository secrets at build time. See [ENHANCED.md](ENHANCED.md) for details.
 
-* [PipePipeClient](https://github.com/InfinityLoop1308/PipePipeClient) - Android client
-* [PipePipeExtractor](https://github.com/InfinityLoop1308/PipePipeExtractor) - Core service extraction
-* [builtin-plugins](https://github.com/InfinityLoop1308/builtin-plugins) - Built-in service plugins
+## Upstream PipePipe features
 
-Anyone can create a PipePipe plugin for their favorite streaming service. It's easier than you might think!
+This fork inherits PipePipe's full feature set, including:
 
-Start with the [Plugin Template](https://github.com/InfinityLoop1308/PipePipePluginTemplate) and share your plugin through [awesome-pipepipe-plugins](https://github.com/InfinityLoop1308/awesome-pipepipe-plugins) so others can install it directly from the app.
+- YouTube, BiliBili, and NicoNico playback, plus additional services through plugins.
+- SponsorBlock on YouTube and BiliBili, plus DeArrow and Return YouTube Dislike on YouTube.
+- Background playback, pop-up player, downloads, and casting between PipePipe devices.
+- Subscription groups, playlists, watch and search history, content filters, and scheduled backups.
 
-## Donations
+See the [upstream README](https://github.com/InfinityLoop1308/PipePipe#features) for the complete list and official download options.
 
-If you find PipePipe useful, please consider becoming a supporter on Ko-fi. Your support is important to me and helps me add more exciting new features. Every bit counts! 😇
+## Issues and contributing
 
-* Ko-fi (recommended): https://ko-fi.com/pipepipe
-* Liberapay: https://liberapay.com/PipePipe
-* Crypto: https://donation.pipepipe.dev/crypto
+This is a personal fork maintained on a best-effort basis. There is no roadmap or support guarantee.
 
-## Community
+- If a problem also happens in official PipePipe, report it to the [upstream project](https://github.com/InfinityLoop1308/PipePipe/issues).
+- For fork-specific problems, contact [@kabhoo](https://github.com/kabhoo) on GitHub.
+- Pull requests for fork-specific fixes are welcome. Keep them focused and avoid reformatting upstream code.
 
-[PipePipe Wiki](https://priveetee.github.io/Docs-PipePipe) maintained by [@Priveetee](https://github.com/Priveetee)
+## Credits and support
 
-## Special Thanks
+PipePipe Enhanced exists because of the work of others:
 
-[Priveetee](https://github.com/Priveetee) for [researching SABR](https://priveetee.github.io/Docs-PipePipe/developer-guide/introduction.html) and implementing support for it.
+- [PipePipe](https://github.com/InfinityLoop1308/PipePipe) and [PipePipeClient](https://github.com/InfinityLoop1308/PipePipeClient) by [InfinityLoop1308](https://github.com/InfinityLoop1308) and contributors.
+- [NewPipe](https://github.com/TeamNewPipe/NewPipe) and [NewPipeExtractor](https://github.com/TeamNewPipe/NewPipeExtractor), the projects PipePipe was forked from. The chapter seekbar is adapted from NewPipe's `ChaptersSeekBar`.
+- [PipePipeExtractor](https://github.com/InfinityLoop1308/PipePipeExtractor) for stream extraction.
+- The [PipePipe wiki](https://priveetee.github.io/Docs-PipePipe) and plugin ecosystem contributors.
 
-[AioiLight](https://github.com/AioiLight) for providing some code of NicoNico service.
+This fork has no donation links of its own. If you want to support the upstream project, use the links in the [official PipePipe README](https://github.com/InfinityLoop1308/PipePipe#donations).
+
+## License
+
+GPL-3.0-or-later. See [LICENSE](LICENSE). PipePipe Enhanced is a modified version of PipePipe and is distributed under the same license; upstream copyright and license notices are preserved.
